@@ -162,7 +162,7 @@ function saveSession(token) {
 }
 
 async function backendFetch(path, options = {}) {
-  const headers = { ...(options.headers || {}) };
+  const headers = { ...(options.headers || {}), "ngrok-skip-browser-warning": "true" };
   if (state.sessionToken) headers["X-Session-Token"] = state.sessionToken;
   const res = await fetch(`${backendBase()}${path}`, { ...options, headers });
   return res;
@@ -201,7 +201,7 @@ $("loginForm").addEventListener("submit", async (e) => {
   try {
     const res = await fetch(`${backendBase()}/api/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
       body: JSON.stringify({
         username: $("loginUser").value.trim(),
         password: $("loginPass").value,
