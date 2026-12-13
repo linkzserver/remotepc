@@ -381,13 +381,15 @@ function renderScript() {
     pre.textContent = "# Atur alamat backend (server) pada panel Pengaturan di samping,\n# lalu script untuk PC client akan muncul di sini.";
     bat.removeAttribute("href");
     bat.style.opacity = "0.5";
+    const lb0 = $("loginBatBtn");
+    if (lb0) { lb0.disabled = true; lb0.style.opacity = "0.5"; }
     return;
   }
   bat.style.opacity = "1";
   // .bat dibuat LOKAL oleh halaman (Blob) — JANGAN diunduh langsung dari ngrok:
   // browser akan dihadang halaman peringatan ngrok (ERR_NGROK_6024).
   bat.removeAttribute("href");
-  bat.onclick = (e) => {
+  const downloadBat = (e) => {
     e.preventDefault();
     const lines = [
       "@echo off",
@@ -403,6 +405,9 @@ function renderScript() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
+  bat.onclick = downloadBat;
+  const loginBat = $("loginBatBtn");
+  if (loginBat) { loginBat.onclick = downloadBat; loginBat.disabled = false; loginBat.style.opacity = "1"; }
   const cmd = `powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest '${base}/install.ps1' -UseBasicParsing -UserAgent 'ShellRemoteAdmin-Installer/2.1' -Headers @{'ngrok-skip-browser-warning'='true'} -OutFile $env:TEMP\\install-remote.ps1; Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File $env:TEMP\\install-remote.ps1'"`;
   pre.textContent = cmd;
   $("copyBtn").onclick = async () => {
