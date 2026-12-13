@@ -10,11 +10,11 @@
 
 <!-- ============ LAYAR LOGIN (verifikasi ke backend/MongoDB) ============ -->
 <div id="loginOverlay" class="login-overlay">
-  <form id="loginForm" class="login-card">
+  <form id="loginForm" class="login-card" autocomplete="off">
     <h1>🔐 Shell Remote Admin</h1>
     <p class="desc">Login untuk membuka dashboard &amp; Remote Shell. Akun diperiksa di server (MongoDB).</p>
-    <label>Username <input id="loginUser" required autocomplete="username" placeholder="rvaldi26"></label>
-    <label>Password <input id="loginPass" type="password" required autocomplete="current-password" placeholder="••••••••"></label>
+    <label>Username <input id="loginUser" required autocomplete="off"></label>
+    <label>Password <input id="loginPass" type="password" required autocomplete="new-password"></label>
     <p id="loginError" class="login-error" hidden></p>
     <button id="loginBtn" class="btn primary" type="submit">Login</button>
   </form>

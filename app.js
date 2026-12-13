@@ -218,6 +218,8 @@ $("loginForm").addEventListener("submit", async (e) => {
       return;
     }
     saveSession(data.token);
+    $("loginUser").value = "";
+    $("loginPass").value = "";
     hideLogin();
     startMqttOnce();
     toast(`Selamat datang, ${data.user?.username || ""}`, "Sesi login aktif di browser ini.");
@@ -233,6 +235,8 @@ $("loginForm").addEventListener("submit", async (e) => {
 $("logoutBtn")?.addEventListener("click", async () => {
   try { await backendFetch("/api/auth/logout", { method: "POST" }); } catch (_) {}
   saveSession("");
+  $("loginUser").value = "";
+  $("loginPass").value = "";
   showLogin("Kamu sudah logout.");
 });
 
