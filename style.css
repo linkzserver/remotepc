@@ -209,9 +209,16 @@ body {
 .term-line.err { color: #ff7b72; }
 .term-line.meta { color: var(--muted); font-size: 12px; }
 .term-line.sys { color: #79c0ff; }
-.term-form { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.term-form { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .term-prompt { font-family: Consolas, monospace; color: #7ee787; font-weight: 700; white-space: nowrap; }
-.term-form input { flex: 1; font-family: Consolas, monospace; }
+.term-form input {
+  flex: 1 1 auto; min-width: 0; width: auto;
+  font-family: Consolas, monospace; font-size: 14px;
+  height: 38px; padding: 0 10px;
+  background: #05080b; border: 1px solid var(--border);
+}
+.term-form input:focus { outline: none; border-color: var(--accent); }
+.term-form .btn { width: auto; flex: 0 0 auto; height: 38px; }
 
 .card-actions { display: flex; gap: 8px; }
 
@@ -235,7 +242,7 @@ input[type="search"], form input {
 }
 form label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0; }
 form label input { margin-top: 5px; }
-form .btn { width: 100%; }
+#settingsForm .btn, #loginForm .btn { width: 100%; }
 
 .feed { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .feed li {
