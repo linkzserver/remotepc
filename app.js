@@ -2,8 +2,9 @@
 
 /* Shell Remote Admin — GitHub Pages frontend.
  * Statis: subscribe status PC dari broker MQTT publik (HiveMQ) via WSS.
- * Backend (di server) yang mem-publish; halaman ini tidak pernah mengeksekusi
- * perintah dan tidak menyimpan secret apa pun selain pengaturan tampilan.
+ * Login user/password diverifikasi backend (MongoDB) -> token sesi.
+ * Remote Shell dieksekusi backend atas nama sesi login tsb; halaman ini
+ * sendiri tidak menyimpan password (hanya token sesi di localStorage).
  */
 
 const cfg0 = window.SHELL_CONFIG || {};
@@ -26,6 +27,9 @@ const state = {
   prevStatus: new Map(),
   query: "",
   client: null,
+  sessionToken: localStorage.getItem("sr_session_token") || "",
+  mqttStarted: false,
+  term: { hostname: "", pcId: "", busy: false, history: new Map() }, // history: hostname -> [{text, cls}]
 };
 
 const $ = (id) => document.getElementById(id);
@@ -109,7 +113,7 @@ function renderGrid() {
     const st = displayStatus(pc);
     const tele = telemetryLine(pc);
     return `
-    <article class="card ${esc(st)}">
+    <article class="card ${esc(st)}" data-host="${esc(pc.hostname)}" data-pcid="${esc(pc.pcId || "")}">
       <div class="card-head">
         <span class="host">🖥️ ${esc(pc.hostname)}</span>
         <span class="status-pill ${esc(st)}">${esc(st.toUpperCase())}</span>
@@ -127,7 +131,10 @@ function renderGrid() {
         <span class="tag ${pc.ssh ? "on" : ""}">SSH ${pc.ssh ? "✓" : "—"}</span>
         ${pc.agentVersion ? `<span class="tag on">agent v${esc(pc.agentVersion)}</span>` : ""}
       </div>
-      <p class="desc" style="margin:0">Remote shell dijalankan dari dashboard backend di server (bukan dari halaman statis ini).</p>
+      <div class="card-actions">
+        <button class="btn small primary" data-action="shell" ${st === "online" ? "" : "disabled"}>💻 Remote Shell</button>
+        ${pc.sshCommand ? `<button class="btn small" data-action="copyssh">📋 Copy SSH</button>` : ""}
+      </div>
     </article>`;
   }).join("");
 }
@@ -144,6 +151,198 @@ function addEvent(ev) {
   if (state.events.length > 50) state.events.length = 50;
   renderEvents();
 }
+
+// --- login sesi (backend/MongoDB) ---------------------------------------------
+function backendBase() { return state.settings.backendUrl; }
+
+function saveSession(token) {
+  state.sessionToken = token || "";
+  if (token) localStorage.setItem("sr_session_token", token);
+  else localStorage.removeItem("sr_session_token");
+}
+
+async function backendFetch(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (state.sessionToken) headers["X-Session-Token"] = state.sessionToken;
+  const res = await fetch(`${backendBase()}${path}`, { ...options, headers });
+  return res;
+}
+
+function showLogin(msg) {
+  $("loginOverlay").hidden = false;
+  const err = $("loginError");
+  if (msg) { err.textContent = msg; err.hidden = false; } else { err.hidden = true; }
+  setTimeout(() => $("loginUser")?.focus(), 50);
+}
+
+function hideLogin() { $("loginOverlay").hidden = true; }
+
+async function checkSession() {
+  if (!state.sessionToken || !backendBase()) { showLogin(); return false; }
+  try {
+    const res = await backendFetch("/api/auth/me");
+    if (res.ok) { hideLogin(); return true; }
+  } catch (_) { /* backend tidak terjangkau — tampilkan login */ }
+  saveSession("");
+  showLogin("Sesi berakhir atau backend tidak terjangkau. Silakan login lagi.");
+  return false;
+}
+
+function startMqttOnce() {
+  if (!state.mqttStarted) { state.mqttStarted = true; connectMqtt(); }
+}
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = $("loginError");
+  err.hidden = true;
+  $("loginBtn").disabled = true;
+  $("loginBtn").textContent = "Memeriksa…";
+  try {
+    const res = await fetch(`${backendBase()}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: $("loginUser").value.trim(),
+        password: $("loginPass").value,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token) {
+      err.textContent = data.error || `Login gagal (HTTP ${res.status}). Periksa username/password dan alamat backend.`;
+      err.hidden = false;
+      return;
+    }
+    saveSession(data.token);
+    hideLogin();
+    startMqttOnce();
+    toast(`Selamat datang, ${data.user?.username || ""}`, "Sesi login aktif di browser ini.");
+  } catch (ex) {
+    err.textContent = `Tidak bisa menghubungi backend (${backendBase()}). Periksa alamat backend & koneksi internet.`;
+    err.hidden = false;
+  } finally {
+    $("loginBtn").disabled = false;
+    $("loginBtn").textContent = "Login";
+  }
+});
+
+$("logoutBtn")?.addEventListener("click", async () => {
+  try { await backendFetch("/api/auth/logout", { method: "POST" }); } catch (_) {}
+  saveSession("");
+  showLogin("Kamu sudah logout.");
+});
+
+// --- terminal Remote Shell --------------------------------------------------------
+function termLines(host) {
+  if (!state.term.history.has(host)) state.term.history.set(host, []);
+  return state.term.history.get(host);
+}
+
+function appendTermLine(host, text, cls) {
+  const lines = termLines(host);
+  lines.push({ text, cls: cls || "" });
+  if (lines.length > 500) lines.splice(0, lines.length - 500);
+  if (state.term.hostname === host) {
+    const div = document.createElement("div");
+    div.className = `term-line ${cls || ""}`;
+    div.textContent = text;
+    const box = $("termTranscript");
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+function paintTranscript(host) {
+  const box = $("termTranscript");
+  box.innerHTML = "";
+  for (const l of termLines(host)) {
+    const div = document.createElement("div");
+    div.className = `term-line ${l.cls || ""}`;
+    div.textContent = l.text;
+    box.appendChild(div);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function openTerminal(pc) {
+  const host = String(pc.hostname || "");
+  state.term.hostname = host;
+  state.term.pcId = String(pc.pcId || "");
+  $("termTitle").textContent = `💻 Remote Shell — ${host}`;
+  $("termPrompt").textContent = `${host}>`;
+  if (termLines(host).length === 0) {
+    appendTermLine(host, `Terhubung ke ${host} lewat backend (agent SYSTEM).`, "sys");
+    appendTermLine(host, "Ketik perintah PowerShell di bawah, Enter untuk menjalankan. Histori sesi ini tersimpan selama halaman dibuka.", "sys");
+  }
+  paintTranscript(host);
+  $("terminalPanel").hidden = false;
+  $("terminalPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  setTimeout(() => $("termInput")?.focus(), 80);
+}
+
+$("termClose").addEventListener("click", () => { $("terminalPanel").hidden = true; });
+
+$("pcGrid").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const card = btn.closest(".card");
+  const host = card?.dataset.host || "";
+  const pc = state.pcs.get(host.toLowerCase());
+  if (btn.dataset.action === "copyssh" && pc?.sshCommand) {
+    try { await navigator.clipboard.writeText(pc.sshCommand); toast("Perintah SSH disalin", pc.sshCommand); }
+    catch (_) { toast("Perintah SSH", pc.sshCommand); }
+    return;
+  }
+  if (btn.dataset.action === "shell" && pc) openTerminal(pc);
+});
+
+$("termForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $("termInput");
+  const command = input.value.trim();
+  if (!command || state.term.busy) return;
+  const host = state.term.hostname;
+  const pc = state.pcs.get(host.toLowerCase());
+  appendTermLine(host, `${host}> ${command}`, "cmd");
+  input.value = "";
+  state.term.busy = true;
+  $("termInput").disabled = true;
+  appendTermLine(host, "…menjalankan…", "meta");
+  const started = Date.now();
+  try {
+    const path = state.term.pcId
+      ? `/api/pcs/${encodeURIComponent(state.term.pcId)}/exec`
+      : `/api/pcs/by-hostname/${encodeURIComponent(host)}/exec`;
+    const res = await backendFetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command }),
+    });
+    const data = await res.json().catch(() => ({}));
+    const lines = termLines(host);
+    if (lines.length && lines[lines.length - 1].text === "…menjalankan…") lines.pop();
+    if (state.term.hostname === host) paintTranscript(host);
+    if (res.status === 401) {
+      appendTermLine(host, "Sesi login berakhir. Silakan login lagi.", "err");
+      showLogin("Sesi login berakhir. Silakan login lagi.");
+      return;
+    }
+    const out = data.output ?? data.stdout ?? data.result ?? "";
+    if (String(out).trim()) appendTermLine(host, String(out).replace(/\s+$/, ""), "");
+    const ms = data.durationMs ?? data.ms ?? (Date.now() - started);
+    const meta = `[exit ${data.exitCode ?? (res.ok ? 0 : "?")} · ${Math.round(Number(ms) / 100) / 10}s${data.truncated ? " · output dipotong" : ""}${data.timedOut ? " · TIMEOUT" : ""}]`;
+    if (!res.ok) appendTermLine(host, `ERROR: ${data.error || `HTTP ${res.status}`}`, "err");
+    appendTermLine(host, meta, "meta");
+  } catch (ex) {
+    const lines = termLines(host);
+    if (lines.length && lines[lines.length - 1].text === "…menjalankan…") lines.pop();
+    appendTermLine(host, `ERROR: tidak bisa menghubungi backend — ${ex.message}`, "err");
+  } finally {
+    state.term.busy = false;
+    $("termInput").disabled = false;
+    $("termInput").focus();
+  }
+});
 
 // --- script instalasi (dari backend) ------------------------------------------
 function renderScript() {
@@ -292,11 +491,13 @@ $("settingsForm").addEventListener("submit", (e) => {
     topicPrefix: $("sPrefix").value.trim().replace(/^\/|\/$/g, "") || "linkwire/shellremoteadmin/v1",
   };
   try { localStorage.setItem(storeKey, JSON.stringify(state.settings)); } catch (_) {}
+  saveSession(""); // alamat backend berubah -> sesi lama tidak berlaku
   state.pcs.clear();
   state.prevStatus.clear();
   renderGrid();
   renderScript();
-  connectMqtt();
+  startMqttOnce();
+  showLogin("Pengaturan disimpan. Silakan login ke backend.");
   toast("Pengaturan disimpan", "Menyambung ulang ke broker MQTT…");
 });
 
@@ -313,4 +514,4 @@ fillSettingsForm();
 renderScript();
 renderEvents();
 renderGrid();
-connectMqtt();
+checkSession().then((ok) => { if (ok) startMqttOnce(); });

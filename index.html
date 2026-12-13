@@ -8,6 +8,18 @@
 </head>
 <body>
 
+<!-- ============ LAYAR LOGIN (verifikasi ke backend/MongoDB) ============ -->
+<div id="loginOverlay" class="login-overlay">
+  <form id="loginForm" class="login-card">
+    <h1>🔐 Shell Remote Admin</h1>
+    <p class="desc">Login untuk membuka dashboard &amp; Remote Shell. Akun diperiksa di server (MongoDB).</p>
+    <label>Username <input id="loginUser" required autocomplete="username" placeholder="rvaldi26"></label>
+    <label>Password <input id="loginPass" type="password" required autocomplete="current-password" placeholder="••••••••"></label>
+    <p id="loginError" class="login-error" hidden></p>
+    <button id="loginBtn" class="btn primary" type="submit">Login</button>
+  </form>
+</div>
+
 <header class="topbar">
   <div>
     <h1>🖥️ Shell Remote Admin</h1>
@@ -58,6 +70,22 @@
       </p>
       <p id="mqttError" class="empty" hidden></p>
     </section>
+
+    <!-- ============ REMOTE SHELL TERMINAL ============ -->
+    <section id="terminalPanel" class="panel terminal-panel" hidden>
+      <div class="panel-head">
+        <h2 id="termTitle">💻 Remote Shell</h2>
+        <button id="termClose" class="btn small" type="button">✕ Tutup Terminal</button>
+      </div>
+      <div id="termTranscript" class="term-transcript" aria-label="Hasil perintah"></div>
+      <form id="termForm" class="term-form">
+        <span id="termPrompt" class="term-prompt">PS&gt;</span>
+        <input id="termInput" autocomplete="off" spellcheck="false"
+               placeholder="Ketik perintah PowerShell lalu Enter — contoh: hostname">
+        <button class="btn primary small" type="submit">Jalankan</button>
+      </form>
+      <p class="desc">Perintah dijalankan sebagai SYSTEM di PC client lewat backend (satu baris, timeout 30 detik) dan tercatat di audit log server.</p>
+    </section>
   </main>
 
   <aside class="side-col">
@@ -76,6 +104,7 @@
         <button class="btn primary" type="submit">Simpan &amp; Hubungkan Ulang</button>
       </form>
       <p class="desc">Pengaturan tersimpan hanya di browser ini (localStorage).</p>
+      <button id="logoutBtn" class="btn small danger" type="button">Logout</button>
     </section>
 
     <section class="panel">

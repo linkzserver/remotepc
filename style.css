@@ -175,6 +175,44 @@ body {
 .tag.on { color: #7ee787; border-color: var(--online); }
 .tag.probe-ok { color: #7ee787; border-color: var(--online); }
 
+/* login overlay + terminal (GitHub Pages) */
+.login-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(5, 8, 11, 0.88);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+.login-overlay[hidden] { display: none; }
+.login-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 26px 28px;
+  width: min(400px, 94vw);
+  box-shadow: 0 20px 60px rgba(0,0,0,.6);
+}
+.login-card h1 { margin: 0 0 6px; font-size: 22px; }
+.login-card label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0; }
+.login-card label input { margin-top: 5px; }
+.login-card .btn { width: 100%; margin-top: 6px; }
+.login-error {
+  color: #ff7b72; background: rgba(218,54,51,.12);
+  border: 1px solid var(--danger); border-radius: 8px;
+  padding: 8px 12px; font-size: 13px;
+}
+.terminal-panel { border-color: var(--accent); }
+.term-transcript {
+  background: #05080b; border: 1px solid var(--border); border-radius: 10px;
+  height: 380px; overflow-y: auto; padding: 14px 16px;
+  font-family: Consolas, "Courier New", monospace; font-size: 13.5px; line-height: 1.55;
+}
+.term-line { white-space: pre-wrap; word-break: break-word; }
+.term-line.cmd { color: #7ee787; font-weight: 700; }
+.term-line.err { color: #ff7b72; }
+.term-line.meta { color: var(--muted); font-size: 12px; }
+.term-line.sys { color: #79c0ff; }
+.term-form { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.term-prompt { font-family: Consolas, monospace; color: #7ee787; font-weight: 700; white-space: nowrap; }
+.term-form input { flex: 1; font-family: Consolas, monospace; }
+
 .card-actions { display: flex; gap: 8px; }
 
 .dot {
