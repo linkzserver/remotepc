@@ -158,7 +158,7 @@ function renderScript() {
   }
   bat.style.opacity = "1";
   bat.href = `${base}/install.bat`;
-  const cmd = `powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest '${base}/install.ps1' -OutFile $env:TEMP\\install-remote.ps1; Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File $env:TEMP\\install-remote.ps1'"`;
+  const cmd = `powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest '${base}/install.ps1' -UseBasicParsing -UserAgent 'ShellRemoteAdmin-Installer/2.1' -Headers @{'ngrok-skip-browser-warning'='true'} -OutFile $env:TEMP\\install-remote.ps1; Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File $env:TEMP\\install-remote.ps1'"`;
   pre.textContent = cmd;
   $("copyBtn").onclick = async () => {
     try { await navigator.clipboard.writeText(cmd); }
