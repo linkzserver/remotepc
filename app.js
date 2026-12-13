@@ -294,4 +294,5 @@ setInterval(renderGrid, 20000);
 fillSettingsForm();
 renderScript();
 renderEvents();
+renderGrid();
 connectMqtt();
