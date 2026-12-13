@@ -13,8 +13,12 @@ const storeKey = "shell_remote_admin_pages_settings_v1";
 function loadSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(storeKey) || "{}"); } catch (_) { saved = {}; }
+  // Backend lama berbasis tunnel yang sudah mati (mis. Pinggy) jangan dipakai lagi:
+  // buang alamat tersimpan seperti itu dan pakai backendUrl bawaan config.js (ngrok).
+  const savedBackend = String(saved.backendUrl || "").trim();
+  const staleBackend = /pinggy/i.test(savedBackend);
   return {
-    backendUrl: (saved.backendUrl || cfg0.backendUrl || "").replace(/\/$/, ""),
+    backendUrl: ((staleBackend ? "" : savedBackend) || cfg0.backendUrl || savedBackend).replace(/\/$/, ""),
     brokerUrl: saved.brokerUrl || cfg0.brokerUrl || "wss://broker.hivemq.com:8884/mqtt",
     topicPrefix: (saved.topicPrefix || cfg0.topicPrefix || "linkwire/shellremoteadmin/v1").replace(/^\/|\/$/g, ""),
   };
