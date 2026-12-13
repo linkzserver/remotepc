@@ -137,6 +137,7 @@ function renderGrid() {
       </div>
       <div class="card-actions">
         <button class="btn small primary" data-action="shell" ${st === "online" ? "" : "disabled"}>💻 Remote Shell</button>
+        <button class="btn small danger" data-action="uninstall" ${st === "online" ? "" : "disabled title=\"PC offline — uninstall dari jauh tidak bisa, jalankan uninstall manual di PC\""}>🗑️ Hapus Agent</button>
         ${pc.sshCommand ? `<button class="btn small" data-action="copyssh">📋 Copy SSH</button>` : ""}
       </div>
     </article>`;
@@ -299,6 +300,25 @@ $("pcGrid").addEventListener("click", async (e) => {
   if (btn.dataset.action === "copyssh" && pc?.sshCommand) {
     try { await navigator.clipboard.writeText(pc.sshCommand); toast("Perintah SSH disalin", pc.sshCommand); }
     catch (_) { toast("Perintah SSH", pc.sshCommand); }
+    return;
+  }
+  if (btn.dataset.action === "uninstall" && pc) {
+    if (!confirm(`Hapus agent Shell Remote Admin dari ${host}?\n\nScheduled task, file agent, dan firewall rule akan DIHAPUS dari PC tersebut dan PC hilang dari dashboard. Ini tidak bisa dibatalkan dari jarak jauh.`)) return;
+    btn.disabled = true;
+    btn.textContent = "Menghapus…";
+    try {
+      const path = pc.pcId
+        ? `/api/pcs/${encodeURIComponent(pc.pcId)}/uninstall`
+        : `/api/pcs/by-hostname/${encodeURIComponent(host)}/uninstall`;
+      const res = await backendFetch(path, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) { showLogin("Sesi login berakhir. Silakan login lagi."); return; }
+      if (!res.ok) { toast("Gagal menghapus agent", data.error || `HTTP ${res.status}`); return; }
+      if (state.term.hostname.toLowerCase() === host.toLowerCase()) $("terminalPanel").hidden = true;
+      toast(`Agent ${host} dihapus`, "PC akan hilang dari dashboard dalam beberapa detik.");
+    } catch (ex) {
+      toast("Gagal menghubungi backend", ex.message);
+    }
     return;
   }
   if (btn.dataset.action === "shell" && pc) openTerminal(pc);
