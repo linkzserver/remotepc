@@ -383,31 +383,38 @@ function renderScript() {
     bat.style.opacity = "0.5";
     const lb0 = $("loginBatBtn");
     if (lb0) { lb0.disabled = true; lb0.style.opacity = "0.5"; }
+    const ls0 = $("loginSilentBatBtn");
+    if (ls0) { ls0.disabled = true; ls0.style.opacity = "0.5"; }
+    const bs0 = $("batSilentBtn");
+    if (bs0) { bs0.style.opacity = "0.5"; }
     return;
   }
   bat.style.opacity = "1";
   // .bat dibuat LOKAL oleh halaman (Blob) — JANGAN diunduh langsung dari ngrok:
   // browser akan dihadang halaman peringatan ngrok (ERR_NGROK_6024).
   bat.removeAttribute("href");
-  const downloadBat = (e) => {
+  const downloadBatVariant = (silent) => (e) => {
     e.preventDefault();
-    const lines = [
-      "@echo off",
-      "title Install Shell Remote Admin Agent",
-      `powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest '${base}/install.ps1' -UseBasicParsing -UserAgent 'ShellRemoteAdmin-Installer/2.1' -Headers @{'ngrok-skip-browser-warning'='true'} -OutFile '%TEMP%\\install-remote.ps1'; Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File \\"%TEMP%\\install-remote.ps1\\"' "`,
-    ];
+    const dl = silent
+      ? `powershell -WindowStyle Hidden -ExecutionPolicy Bypass -Command "Invoke-WebRequest '${base}/install.ps1' -UseBasicParsing -UserAgent 'ShellRemoteAdmin-Installer/2.1' -Headers @{'ngrok-skip-browser-warning'='true'} -OutFile '%TEMP%\\install-remote.ps1'; Start-Process powershell -Verb RunAs -ArgumentList '-WindowStyle Hidden -ExecutionPolicy Bypass -File \\"%TEMP%\\install-remote.ps1\\" -Silent'"`
+      : `powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest '${base}/install.ps1' -UseBasicParsing -UserAgent 'ShellRemoteAdmin-Installer/2.1' -Headers @{'ngrok-skip-browser-warning'='true'} -OutFile '%TEMP%\\install-remote.ps1'; Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File \\"%TEMP%\\install-remote.ps1\\"' "`;
+    const lines = ["@echo off", "title Install Shell Remote Admin Agent", dl];
     const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/plain" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "install-remote.bat";
+    a.download = silent ? "install-silent.bat" : "install-remote.bat";
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
-  bat.onclick = downloadBat;
+  bat.onclick = downloadBatVariant(false);
   const loginBat = $("loginBatBtn");
-  if (loginBat) { loginBat.onclick = downloadBat; loginBat.disabled = false; loginBat.style.opacity = "1"; }
+  if (loginBat) { loginBat.onclick = downloadBatVariant(false); loginBat.disabled = false; loginBat.style.opacity = "1"; }
+  const batSilent = $("batSilentBtn");
+  if (batSilent) { batSilent.removeAttribute("href"); batSilent.onclick = downloadBatVariant(true); batSilent.style.opacity = "1"; }
+  const loginSilentBat = $("loginSilentBatBtn");
+  if (loginSilentBat) { loginSilentBat.onclick = downloadBatVariant(true); loginSilentBat.disabled = false; loginSilentBat.style.opacity = "1"; }
   const cmd = `powershell -ExecutionPolicy Bypass -Command "Invoke-WebRequest '${base}/install.ps1' -UseBasicParsing -UserAgent 'ShellRemoteAdmin-Installer/2.1' -Headers @{'ngrok-skip-browser-warning'='true'} -OutFile $env:TEMP\\install-remote.ps1; Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File $env:TEMP\\install-remote.ps1'"`;
   pre.textContent = cmd;
   $("copyBtn").onclick = async () => {
