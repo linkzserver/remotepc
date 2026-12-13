@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shell Remote Admin — Monitor PC (MQTT)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <h1>🖥️ Shell Remote Admin</h1>
+    <p class="subtitle">Monitor PC via MQTT HiveMQ — bisa dibuka dari mana saja (GitHub Pages)</p>
+  </div>
+  <div class="storage-badge" id="brokerBadge">MQTT: menghubungkan…</div>
+</header>
+
+<!-- ============ SCRIPT UNTUK PC CLIENT ============ -->
+<section class="panel script-panel">
+  <div class="panel-head">
+    <h2>📋 Script untuk PC Client <span class="hint">(jalankan sekali di tiap PC)</span></h2>
+    <button id="copyBtn" class="btn primary">📋 Copy Script</button>
+    <a id="batBtn" class="btn" href="#" target="_self">⬇️ Download install-remote.bat</a>
+  </div>
+  <p class="desc">
+    Script ini diunduh dari <b>backend di server</b> (yang memegang token instalasi &amp; alamat WebSocket-nya).
+    Isi alamat backend lewat panel Pengaturan di samping bila belum terisi, lalu kirim script/file <code>.bat</code>
+    ke user di PC target. Setelah dijalankan sebagai Administrator, PC akan muncul di grid ini lewat MQTT.
+  </p>
+  <pre id="installScript" class="script-box">atur alamat backend pada panel Pengaturan…</pre>
+  <ol class="steps">
+    <li>User menjalankan script (klik <b>Yes</b> pada UAC bila diminta).</li>
+    <li>Agent aktif sebagai SYSTEM: WinRM + heartbeat + WebSocket ke backend, backend meneruskan statusnya ke MQTT.</li>
+    <li>Kartu PC muncul di grid dengan status <span class="dot online"></span> <b>Online</b> + notifikasi 🔔.</li>
+  </ol>
+</section>
+
+<!-- ============ STATISTIK ============ -->
+<section class="stats">
+  <div class="stat"><span class="stat-num" id="statTotal">–</span><span class="stat-label">Total PC</span></div>
+  <div class="stat online"><span class="stat-num" id="statOnline">–</span><span class="stat-label">Online</span></div>
+  <div class="stat offline"><span class="stat-num" id="statOffline">–</span><span class="stat-label">Offline</span></div>
+  <div class="stat pending"><span class="stat-num" id="statPending">–</span><span class="stat-label">Belum Terhubung</span></div>
+</section>
+
+<div class="layout">
+  <main class="main-col">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Komputer</h2>
+        <input id="searchBox" type="search" placeholder="🔍 Cari hostname / IP / user…">
+      </div>
+      <div id="pcGrid" class="grid"></div>
+      <p id="emptyState" class="empty" hidden>
+        Belum ada PC yang melapor lewat MQTT. Pastikan backend berjalan dan
+        <code>MQTT_ENABLED=true</code> di server, lalu jalankan script instalasi pada PC client.
+      </p>
+      <p id="mqttError" class="empty" hidden></p>
+    </section>
+  </main>
+
+  <aside class="side-col">
+    <section class="panel">
+      <h2>⚙️ Pengaturan</h2>
+      <form id="settingsForm">
+        <label>Alamat backend (server)
+          <input id="sBackend" placeholder="https://remote.domainkamu.com">
+        </label>
+        <label>Broker MQTT (WSS)
+          <input id="sBroker" placeholder="wss://broker.hivemq.com:8884/mqtt">
+        </label>
+        <label>Topic prefix
+          <input id="sPrefix" placeholder="linkwire/shellremoteadmin/v1">
+        </label>
+        <button class="btn primary" type="submit">Simpan &amp; Hubungkan Ulang</button>
+      </form>
+      <p class="desc">Pengaturan tersimpan hanya di browser ini (localStorage).</p>
+    </section>
+
+    <section class="panel">
+      <h2>🔔 Aktivitas Terakhir</h2>
+      <ul id="eventFeed" class="feed"></ul>
+    </section>
+  </aside>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+
+<script src="config.js"></script>
+<script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
