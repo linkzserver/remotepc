@@ -7,8 +7,6 @@ window.SHELL_CONFIG = {
 
   // Alamat publik backend (server) — dipakai hanya untuk tombol
   // "Download install-remote.bat" / teks script di bagian atas.
-  // Isi dengan alamat tunnel dashboard dari sisi server, contoh:
-  // "https://qgkwr-103-129-24-64.run.pinggy-free.link"
-  // Kosongkan bila ingin mengisinya lewat panel Pengaturan di halaman.
-  backendUrl: "",
+  // Domain ngrok reserved server (stabil, bukan tunnel yang berganti jam-an).
+  backendUrl: "https://santa-retorted-stadium.ngrok-free.dev",
 };
